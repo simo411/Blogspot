@@ -1,10 +1,11 @@
-# ---- build stage: produce the static React bundle ----
+# ---- build stage: produce the static bundle with Vite ----
 FROM node:22-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
+COPY index.html vite.config.ts tsconfig.json ./
 COPY public ./public
 COPY src ./src
 RUN npm run build
@@ -18,7 +19,7 @@ FROM nginxinc/nginx-unprivileged:stable-alpine
 ENV API_UPSTREAM=blog-api:8000
 
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=build /app/build /usr/share/nginx/html
+COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 \

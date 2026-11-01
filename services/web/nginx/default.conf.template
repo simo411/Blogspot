@@ -34,9 +34,16 @@ server {
         proxy_read_timeout 30s;
     }
 
-    # Hashed build assets never change, so cache them for a year.
-    location /static/ {
-        expires 1y;
+    # Vite's hashed build assets never change, so cache them for a year.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Avatars and icons: not hashed, so cache for a day.
+    location ~* ^/(avatars/|favicon\.svg$) {
+        expires 1d;
         try_files $uri =404;
     }
 

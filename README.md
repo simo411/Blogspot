@@ -2,13 +2,22 @@
 
 A blogging app: register, log in, write posts, read everyone else's.
 
-**v2** rebuilds the backend as separate containerised services, with a FastAPI API, a dedicated schema/migration service, CI that tests everything against real MySQL, and Kubernetes manifests. The original v1 (a React app + a single Express file) is preserved on the [`main`](../../tree/main) branch. See [From v1 to v2](#from-v1-to-v2) for what changed and why.
+**v2** rebuilds the backend as separate containerised services, with a FastAPI API, a dedicated schema/migration service, CI that tests everything against real MySQL, and Kubernetes manifests, plus a redesigned TypeScript frontend with light and dark glass themes. The original v1 (a React app + a single Express file) is preserved on the [`main`](../../tree/main) branch. See [From v1 to v2](#from-v1-to-v2) for what changed and why.
+
+<p>
+  <img src="docs/screenshots/feed-light.webp" alt="Feed in the light theme: glass header, posts grouped by day, writers sidebar" width="49%">
+  <img src="docs/screenshots/feed-dark.webp" alt="The same feed in the dark theme" width="49%">
+</p>
+<p>
+  <img src="docs/screenshots/article-dark.webp" alt="Article page in the dark theme with a More from this writer panel" width="49%">
+  <img src="docs/screenshots/landing.webp" alt="Landing page with the latest posts" width="49%">
+</p>
 
 ## Architecture
 
 ```
                  ┌───────────────────────────────────────┐
-  Browser ─────▶ │ web          nginx + React build      │  the "main face"
+  Browser ─────▶ │ web          nginx + React (Vite)     │  the "main face"
                  │   /        → static app (SPA)         │
                  │   /api/*   → blog-api                 │  same origin: no CORS,
                  └───────────────────┬───────────────────┘  no hardcoded URLs
@@ -36,7 +45,12 @@ In Kubernetes the same guarantee comes from the migration **Job** plus the API's
 
 ```
 services/
-  web/             React app, nginx config template, Dockerfile
+  web/             React + TypeScript (Vite), nginx config template, Dockerfile
+    src/
+      pages/         Landing, Login, Register, Feed, Article, Write, Profile
+      components/    app shell, glass UI pieces, dialog, toasts
+      lib/           typed API client, auth, theme, TanStack Query hooks, date helpers
+      index.css      design tokens (light/dark) and glass utilities
   blog-api/        FastAPI service
     app/
       api/routes/    HTTP layer: auth, users, blogs, health
@@ -105,8 +119,8 @@ What gets deployed (namespace `blogspot`):
 cd services/db-migrations && pip install -r requirements.txt && DB_USER=... DB_PASSWORD=... DB_NAME=blogspot ./entrypoint.sh
 cd services/blog-api && pip install -r requirements-dev.txt && JWT_SECRET=$(python -c "import secrets;print(secrets.token_urlsafe(48))") uvicorn app.main:app --reload
 
-# Frontend: the CRA dev server proxies /api to localhost:8000
-cd services/web && npm install && npm start
+# Frontend: the Vite dev server (http://localhost:5173) proxies /api to localhost:8000
+make dev-web
 ```
 
 ## API
@@ -125,6 +139,15 @@ All routes are under `/api`. Endpoints marked 🔒 need `Authorization: Bearer <
 | DELETE | `/api/blogs/{id}` 🔒 | author only → 204, otherwise 403 |
 | GET | `/healthz`, `/readyz` | liveness / readiness (DB reachable + schema migrated) |
 
+## Frontend
+
+Design direction **D**: a modern product layout in Blogspot's own pink, with frosted-glass highlights.
+
+- **Tokens**: every colour is a CSS variable in `src/index.css`, defined once for light and once for dark; components only use names like `text-muted` or `bg-surface`. The theme follows the device until the user picks one, and is applied before first paint so dark mode never flashes white.
+- **Glass**: `glass` (frosted panels: header, cards, dialogs), `glass-accent` (pink-tinted highlights: active tab, chips, callouts) and `btn-gloss` (primary buttons). They fall back to solid surfaces without `backdrop-filter` support or when the user asks for reduced transparency.
+- **Pages**: landing with real latest posts, feed grouped by Today / Yesterday / This week with search (⌘K), *Your posts* and per-writer filters, article with *More from this writer*, distraction-free editor with live word count (⌘/Ctrl+Enter publishes), profile with avatar picker, delete confirmation, toasts, skeleton loaders and empty states.
+- **Data**: TanStack Query caches posts, so opening an article from the feed is instant.
+
 ## Schema changes
 
 The schema is owned by `services/db-migrations`. To change it:
@@ -142,7 +165,7 @@ Then update `blog-api/app/models.py` to match. CI runs the API test-suite agains
 | | |
 |---|---|
 | `make test-api` | ruff lint + 19 pytest tests (SQLite by default) |
-| `make test-web` | React tests + production build (warnings fail) |
+| `make test-web` | TypeScript check + 23 Vitest tests + production build |
 | GitHub Actions | migrations up → down → up on MySQL 8.4; API tests against that migrated MySQL; frontend build; **full stack in docker compose**; **full stack on a kind cluster**; images pushed to GHCR on `main` |
 
 ## From v1 to v2
@@ -155,7 +178,8 @@ Then update `blog-api/app/models.py` to match. CI runs the API test-suite agains
 | Data exposure | `GET /login/:username` returned the password hash to anyone | password hashes never leave the API |
 | DB access | single connection; `throw err` in callbacks crashed the process | connection pool with pre-ping; errors become HTTP responses |
 | Config | credentials and `localhost:8000` hardcoded (9 places) | environment variables; frontend calls relative `/api` |
-| Frontend | logged out on refresh; pages crashed when logged out | session restored from token; protected routes |
+| Frontend | Create React App, 5 fonts, one hardcoded pink, no mobile layout; logged out on refresh | Vite + TypeScript; design tokens with light/dark glass themes; responsive; accessible (AA contrast, keyboard, screen-reader labels); session survives refresh |
+| Assets | 3.7 MB of avatar images (two were 6378 px) | 30 KB of 256 px WebP avatars; self-hosted fonts; hashed assets cached for a year |
 | Repo | ~38,600 `node_modules` files committed (inside `public/`) | dependencies installed at build time |
 | Running it | manual MySQL setup + two terminals | `make up` or `make k8s-up` |
 | Quality gates | none | lint, unit tests, migration round-trip, compose + Kubernetes end-to-end in CI |
@@ -166,4 +190,4 @@ Then update `blog-api/app/models.py` to match. CI runs the API test-suite agains
 - **More services**: split `auth`/`users` out of `blog-api`; add a read-optimised blog feed when traffic warrants it.
 - **Traffic**: Gateway API (or the AWS Load Balancer Controller on EKS) in front of `web`.
 - **Ops**: structured JSON logs, Prometheus metrics + Grafana, HorizontalPodAutoscaler.
-- **Frontend**: move from Create React App (unmaintained) to Vite.
+- **Frontend**: Markdown posts with live preview, editing posts, Playwright end-to-end tests and a Lighthouse budget in CI.

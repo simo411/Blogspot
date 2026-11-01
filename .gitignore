@@ -6,7 +6,8 @@ __pycache__/
 *.py[cod]
 
 # Build output
-services/web/build/
+services/web/dist/
+*.tsbuildinfo
 *.egg-info/
 dist/
 

@@ -33,8 +33,11 @@ test: test-api test-web ## Run all unit tests
 test-api: ## FastAPI tests + lint
 	cd services/blog-api && pip install -q -r requirements-dev.txt && ruff check . && ruff format --check . && pytest
 
-test-web: ## React tests + production build
-	cd services/web && npm ci --no-audit --no-fund && CI=true npm test -- --watchAll=false && CI=true npm run build
+test-web: ## Type check + React tests + production build
+	cd services/web && npm ci --no-audit --no-fund && npm run check
+
+dev-web: ## Frontend dev server with hot reload (expects blog-api on :8000)
+	cd services/web && npm install --no-audit --no-fund && npm run dev
 
 ##@ Kubernetes (kind)
 # k8s-up deletes the previous db-migrations Job first: Job specs are immutable,
@@ -66,4 +69,4 @@ k8s-down: ## Delete the kind cluster
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2} /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)}' $(MAKEFILE_LIST)
 
-.PHONY: up down reset logs migrate smoke test test-api test-web k8s-up k8s-status k8s-smoke k8s-down help
+.PHONY: up down reset logs migrate smoke test test-api test-web dev-web k8s-up k8s-status k8s-smoke k8s-down help

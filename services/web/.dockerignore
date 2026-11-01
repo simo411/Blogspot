@@ -1,5 +1,8 @@
 node_modules/
-build/
+dist/
 coverage/
 .env*
 npm-debug.log*
+src/**/*.test.ts
+src/**/*.test.tsx
+src/test/

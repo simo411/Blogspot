@@ -11,6 +11,7 @@ IMAGES       := db-migrations blog-api web
 up: ## Build and start the whole stack (http://localhost:8080)
 	docker compose up -d --build
 	@echo "→ http://localhost:8080   (API docs: http://localhost:8080/api/docs)"
+	@echo "→ http://localhost:8025   (Mailpit: verification emails land here)"
 
 down: ## Stop the stack (keeps the database volume)
 	docker compose down
@@ -25,7 +26,7 @@ migrate: ## Re-run the schema service (applies pending migrations)
 	docker compose run --rm db-migrations
 
 smoke: ## End-to-end check against the compose stack
-	./scripts/smoke-test.sh http://localhost:8080
+	MAILPIT_URL=http://localhost:8025 ./scripts/smoke-test.sh http://localhost:8080
 
 ##@ Tests (no Docker needed; API tests use SQLite)
 test: test-api test-web ## Run all unit tests
@@ -54,13 +55,40 @@ k8s-up: ## Create kind cluster, build+load images, deploy (http://localhost:3008
 	kubectl -n $(K8S_NS) rollout restart deployment/blog-api deployment/web
 	kubectl -n $(K8S_NS) rollout status deployment/blog-api --timeout=180s
 	kubectl -n $(K8S_NS) rollout status deployment/web --timeout=180s
-	@echo "→ http://localhost:30080"
+	kubectl -n $(K8S_NS) rollout status deployment/mailpit --timeout=180s
+	@echo "→ http://localhost:30080   (emails: make k8s-mail)"
+
+k8s-mail: ## Open the Mailpit inbox of the kind cluster (http://localhost:8025)
+	@echo "→ http://localhost:8025   (Ctrl-C to stop)"
+	kubectl -n $(K8S_NS) port-forward svc/mailpit 8025:http
 
 k8s-status: ## Show pods, jobs and services
 	kubectl -n $(K8S_NS) get pods,jobs,svc,pvc
 
+SMTP_ENV := $(OVERLAY)/smtp.env
+
+k8s-smtp: ## Send real email (e.g. Gmail) using deploy/k8s/overlays/local/smtp.env
+	@test -f $(SMTP_ENV) || { echo "Missing $(SMTP_ENV): cp $(SMTP_ENV).example $(SMTP_ENV) and fill it in"; exit 1; }
+	@kubectl -n $(K8S_NS) create secret generic blogspot-smtp --from-env-file=$(SMTP_ENV) \
+	  --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+	kubectl -n $(K8S_NS) rollout restart deployment/blog-api
+	kubectl -n $(K8S_NS) rollout status deployment/blog-api --timeout=180s
+	@echo "→ real email on. Revert with: make k8s-smtp-off"
+
+k8s-smtp-off: ## Stop sending real email; go back to Mailpit
+	kubectl -n $(K8S_NS) delete secret blogspot-smtp --ignore-not-found
+	kubectl -n $(K8S_NS) rollout restart deployment/blog-api
+	kubectl -n $(K8S_NS) rollout status deployment/blog-api --timeout=180s
+
+# Port-forwards Mailpit on a spare port for the duration of the test, so the
+# smoke test can read the verification email like a user would.
+# Refuses while real email is on: it would mail made-up @gmail.com addresses.
 k8s-smoke: ## End-to-end check against the kind cluster
-	./scripts/smoke-test.sh http://localhost:30080
+	@if kubectl -n $(K8S_NS) get secret blogspot-smtp >/dev/null 2>&1; then \
+	  echo "Real email is on (secret blogspot-smtp). Run 'make k8s-smtp-off' before smoke testing."; exit 1; fi
+	@kubectl -n $(K8S_NS) port-forward svc/mailpit 18025:http >/dev/null 2>&1 & pf=$$!; \
+	  trap "kill $$pf" EXIT; sleep 2; \
+	  MAILPIT_URL=http://localhost:18025 ./scripts/smoke-test.sh http://localhost:30080
 
 k8s-down: ## Delete the kind cluster
 	kind delete cluster --name $(KIND_CLUSTER)
@@ -69,4 +97,4 @@ k8s-down: ## Delete the kind cluster
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2} /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)}' $(MAKEFILE_LIST)
 
-.PHONY: up down reset logs migrate smoke test test-api test-web dev-web k8s-up k8s-status k8s-smoke k8s-down help
+.PHONY: up down reset logs migrate smoke test test-api test-web dev-web k8s-up k8s-mail k8s-smtp k8s-smtp-off k8s-status k8s-smoke k8s-down help

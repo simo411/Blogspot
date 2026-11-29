@@ -100,7 +100,7 @@ jobs:
       - name: Start stack
         run: docker compose up -d --build
       - name: Smoke test
-        run: ./scripts/smoke-test.sh http://localhost:8080
+        run: make smoke
       - name: Schema service exited cleanly
         run: |
           code=$(docker compose ps -a --format '{{.ExitCode}}' db-migrations)

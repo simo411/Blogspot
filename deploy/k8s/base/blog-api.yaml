@@ -42,6 +42,9 @@ spec:
               containerPort: 8000
           envFrom:
             - configMapRef: { name: blogspot-config }
+            # Optional real mail server (make k8s-smtp). Listed last, so its SMTP_* and
+            # MAIL_FROM override the ConfigMap; without it, mail goes where the ConfigMap says.
+            - secretRef: { name: blogspot-smtp, optional: true }
           env:
             - name: DB_USER
               valueFrom:
@@ -52,15 +55,23 @@ spec:
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef: { name: blogspot-jwt, key: JWT_SECRET }
+          # Fast checks only while the pod starts (every 2s, up to 60s), so a new pod is
+          # ready in seconds. Once it passes, only the probes below run.
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
           # Liveness never touches the DB, so a DB outage doesn't cause a restart storm.
+          # Every 60s; a hung pod is restarted after 3 misses (~3 min).
           livenessProbe:
             httpGet: { path: /healthz, port: http }
-            periodSeconds: 15
+            periodSeconds: 60
             timeoutSeconds: 3
-          # Ready only once MySQL is reachable AND db-migrations has run.
+            failureThreshold: 3
+          # Ready only once MySQL is reachable AND db-migrations has run. Every 60s.
           readinessProbe:
             httpGet: { path: /readyz, port: http }
-            periodSeconds: 5
+            periodSeconds: 60
             timeoutSeconds: 3
           securityContext:
             allowPrivilegeEscalation: false

@@ -79,7 +79,7 @@ cp .env.example .env     # optional; every value has a dev default
 make up                  # docker compose up -d --build
 ```
 
-Open **http://localhost:8080**. Interactive API docs (Swagger) are at **http://localhost:8080/api/docs**.
+Open **http://localhost:8080**. Emails (sign-up links) land in Mailpit at **http://localhost:8025**. Interactive API docs (Swagger) are at **http://localhost:8080/api/docs**.
 
 ```bash
 make smoke    # end-to-end check through nginx → API → MySQL
@@ -93,6 +93,7 @@ Requires [kind](https://kind.sigs.k8s.io/) and `kubectl`.
 
 ```bash
 make k8s-up      # create cluster, build + load images, deploy, wait for rollout
+make k8s-mail    # Mailpit inbox on http://localhost:8025 (keep it running while you sign up)
 make k8s-smoke
 make k8s-status
 make k8s-down
@@ -111,6 +112,30 @@ What gets deployed (namespace `blogspot`):
 | `ConfigMap` + generated `Secret`s | config via env; hashed secret names roll pods when values change |
 | `NetworkPolicy` | only `blog-api` and `db-migrations` may reach MySQL |
 | `PodDisruptionBudget` | keeps an API pod up during node drains |
+| `Deployment/mailpit` (local overlay only) | catches the emails the API sends, with a web inbox |
+
+> kind runs inside Docker: if `kubectl` says *connection refused*, start Docker Desktop and give the pods a minute.
+
+## Sign-up, email verification and profiles
+
+1. **Email first.** The sign-up page asks only for an email. `POST /api/auth/check-email` checks the format, that the domain can actually receive mail (DNS), and that it isn't registered yet.
+2. **Then the details.** Name, username and password. The account is created **unverified** and an email with a link is sent.
+3. **Click the link.** `/verify-email?token=…` confirms the address and logs the user straight in. The link is a signed token bound to that user and email, expires after 24 h and works once.
+
+Until the email is verified, login answers `403 email not verified` (only after the password is correct), and the login page offers to resend the link (throttled to one per minute). Accounts that existed before this feature were marked verified by the migration.
+
+Locally every email goes to **Mailpit**, not a real inbox: http://localhost:8025 with compose, `make k8s-mail` with kind. To send real email, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` and `MAIL_FROM` (see `.env.example`; in Kubernetes the user/password come from an optional `blogspot-smtp` Secret).
+
+### Real email (Gmail) on kind
+
+1. Turn on 2-Step Verification for your Google account, then create an App Password at https://myaccount.google.com/apppasswords.
+2. `cp deploy/k8s/overlays/local/smtp.env.example deploy/k8s/overlays/local/smtp.env` and fill in your address and the App Password (no spaces). The file is git-ignored.
+3. `make k8s-smtp`: stores it as the `blogspot-smtp` Secret and restarts the API. Emails now go to real inboxes (check spam the first time).
+4. `make k8s-smtp-off` switches back to Mailpit. `make k8s-smoke` refuses to run while real email is on.
+
+The link in the email points at `http://localhost:30080`, so open it on the machine running the cluster.
+
+**Profiles** have an uploaded photo and an "about me" bio (500 characters) alongside the name; both show on the author card under each post. Photos (JPEG/PNG/WebP/GIF up to 5 MB) are center-cropped to 400×400 and re-encoded as JPEG, which strips EXIF data such as GPS location. They are stored in MySQL (`user_photos`), so the API stays stateless, and served with a versioned URL that browsers cache forever. The five stock avatars are still available.
 
 ### Without Docker (for development)
 
@@ -129,9 +154,16 @@ All routes are under `/api`. Endpoints marked 🔒 need `Authorization: Bearer <
 
 | Method | Path | |
 |---|---|---|
-| POST | `/api/auth/register` | create account → 201, 409 if username/email taken |
-| POST | `/api/auth/login` | → `{access_token, token_type, user}` |
+| POST | `/api/auth/check-email` | `{email}` → `{email, available, reason}` (sign-up step 1) |
+| POST | `/api/auth/register` | create unverified account + send link → 201; 409 if taken, 422 if email can't receive mail |
+| POST | `/api/auth/verify-email` | `{token}` from the email link → `{access_token, token_type, user}` |
+| POST | `/api/auth/resend-verification` | `{identifier}` (username or email) → 202, same answer whether or not it exists |
+| POST | `/api/auth/login` | `{username, password}`, username or email → `{access_token, token_type, user}`; 403 if not verified |
 | GET | `/api/users/me` 🔒 | current user |
+| PATCH | `/api/users/me` 🔒 | `{name?, bio?}` |
+| PUT | `/api/users/me/photo` 🔒 | raw image as the body (`Content-Type: image/…`) |
+| DELETE | `/api/users/me/photo` 🔒 | |
+| GET | `/api/users/{id}/photo` | the processed JPEG (linked from `photo_url`) |
 | PATCH | `/api/users/me/avatar` 🔒 | `{ "avatar": 1-5 }` |
 | GET | `/api/blogs?limit=&offset=` | newest first, with author |
 | GET | `/api/blogs/{id}` | |
@@ -164,8 +196,8 @@ Then update `blog-api/app/models.py` to match. CI runs the API test-suite agains
 
 | | |
 |---|---|
-| `make test-api` | ruff lint + 19 pytest tests (SQLite by default) |
-| `make test-web` | TypeScript check + 23 Vitest tests + production build |
+| `make test-api` | ruff lint + 43 pytest tests (SQLite by default) |
+| `make test-web` | TypeScript check + Vitest tests + production build |
 | GitHub Actions | migrations up → down → up on MySQL 8.4; API tests against that migrated MySQL; frontend build; **full stack in docker compose**; **full stack on a kind cluster**; images pushed to GHCR on `main` |
 
 ## From v1 to v2

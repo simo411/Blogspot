@@ -7,6 +7,7 @@ namespace: blogspot
 resources:
   - namespace.yaml
   - ../../base
+  - mailpit.yaml
 
 # Images built locally and loaded into kind with `kind load docker-image`.
 images:
@@ -31,6 +32,23 @@ secretGenerator:
       - JWT_SECRET=dev-only-secret-change-me-dev-only-secret
 
 patches:
+  # Email links point at the kind NodePort; mail goes to the in-cluster Mailpit.
+  - target:
+      kind: ConfigMap
+      name: blogspot-config
+    patch: |-
+      - op: replace
+        path: /data/APP_BASE_URL
+        value: http://localhost:30080
+      - op: replace
+        path: /data/SMTP_HOST
+        value: mailpit
+      - op: replace
+        path: /data/SMTP_PORT
+        value: "1025"
+      - op: replace
+        path: /data/SMTP_STARTTLS
+        value: "false"
   # Expose the web Service on a fixed NodePort that kind maps to the host.
   - target:
       kind: Service

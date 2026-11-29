@@ -7,8 +7,13 @@ K8S_NS       := blogspot
 OVERLAY      := deploy/k8s/overlays/local
 IMAGES       := db-migrations blog-api web
 
+##@ Secrets
+secrets: ## Create git-ignored .env and kind secrets.env with random values (keeps existing ones)
+	@./scripts/gen-secrets.sh .env.example .env
+	@./scripts/gen-secrets.sh $(OVERLAY)/secrets.env.example $(OVERLAY)/secrets.env
+
 ##@ Docker Compose
-up: ## Build and start the whole stack (http://localhost:8080)
+up: secrets ## Build and start the whole stack (http://localhost:8080)
 	docker compose up -d --build
 	@echo "→ http://localhost:8080   (API docs: http://localhost:8080/api/docs)"
 	@echo "→ http://localhost:8025   (Mailpit: verification emails land here)"
@@ -43,7 +48,7 @@ dev-web: ## Frontend dev server with hot reload (expects blog-api on :8000)
 ##@ Kubernetes (kind)
 # k8s-up deletes the previous db-migrations Job first: Job specs are immutable,
 # and re-running migrations is safe (Alembic skips what is already applied).
-k8s-up: ## Create kind cluster, build+load images, deploy (http://localhost:30080)
+k8s-up: secrets ## Create kind cluster, build+load images, deploy (http://localhost:30080)
 	@kind get clusters | grep -qx $(KIND_CLUSTER) || kind create cluster --config deploy/k8s/kind-config.yaml
 	@for img in $(IMAGES); do \
 	  docker build -t blogspot/$$img:dev services/$$img && kind load docker-image blogspot/$$img:dev --name $(KIND_CLUSTER); \
@@ -97,4 +102,4 @@ k8s-down: ## Delete the kind cluster
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2} /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)}' $(MAKEFILE_LIST)
 
-.PHONY: up down reset logs migrate smoke test test-api test-web dev-web k8s-up k8s-mail k8s-smtp k8s-smtp-off k8s-status k8s-smoke k8s-down help
+.PHONY: secrets up down reset logs migrate smoke test test-api test-web dev-web k8s-up k8s-mail k8s-smtp k8s-smtp-off k8s-status k8s-smoke k8s-down help

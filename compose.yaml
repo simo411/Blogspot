@@ -6,6 +6,7 @@
 #   mysql (healthy) → db-migrations (exits 0) → blog-api (healthy) → web
 #
 # Every ${VAR:-default} can be overridden from .env (see .env.example).
+# Passwords have no default: `make up` creates a git-ignored .env with random ones.
 
 name: blogspot
 
@@ -14,7 +15,7 @@ x-db-env: &db-env
   DB_PORT: "3306"
   DB_NAME: ${MYSQL_DATABASE:-blogspot}
   DB_USER: ${MYSQL_USER:-blogspot}
-  DB_PASSWORD: ${MYSQL_PASSWORD:-blogspot-dev-password}
+  DB_PASSWORD: ${MYSQL_PASSWORD:?run make secrets}
 
 services:
   mysql:
@@ -22,8 +23,8 @@ services:
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-blogspot}
       MYSQL_USER: ${MYSQL_USER:-blogspot}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-blogspot-dev-password}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-dev-password}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?run make secrets}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?run make secrets}
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - mysql-data:/var/lib/mysql
@@ -54,7 +55,7 @@ services:
     image: blogspot/blog-api:dev
     environment:
       <<: *db-env
-      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-dev-only-secret}
+      JWT_SECRET: ${JWT_SECRET:?run make secrets}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Links in emails point here.

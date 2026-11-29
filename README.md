@@ -63,7 +63,7 @@ services/
   db-migrations/   the schema service: Alembic migrations + wait-for-db entrypoint
 deploy/k8s/
   base/            Deployments, StatefulSet, Job, Services, NetworkPolicy, PDB
-  overlays/local/  kind: namespace, dev secrets, image tags, NodePort
+  overlays/local/  kind: namespace, secrets from git-ignored files, image tags, NodePort
   kind-config.yaml
 scripts/smoke-test.sh   end-to-end check used locally and in CI
 compose.yaml            local stack
@@ -72,11 +72,22 @@ Makefile                `make help` lists everything
 
 ## Run it
 
+### Secrets
+
+No password or key is committed. Each secrets file is git-ignored, and only its template (`*.example`, with `change-me` placeholders) is in the repo:
+
+| File (git-ignored) | Template | Holds | Created by |
+|---|---|---|---|
+| `.env` | `.env.example` | MySQL passwords, JWT secret for Docker Compose | `make secrets` (run by `make up`) |
+| `deploy/k8s/overlays/local/secrets.env` | `secrets.env.example` | MySQL passwords, JWT secret for kind | `make secrets` (run by `make k8s-up`) |
+| `deploy/k8s/overlays/local/smtp.env` | `smtp.env.example` | Gmail / SMTP login (optional) | you, by hand (see [Real email](#real-email-gmail-on-kind)) |
+
+`make secrets` copies each template and replaces every `change-me` with a random value. It never overwrites an existing file, so to choose your own values, copy the template and edit it before the first `make up` / `make k8s-up`. Changing passwords after MySQL has been initialised also needs an `ALTER USER` inside MySQL, since MySQL only reads them on first start.
+
 ### Docker Compose
 
 ```bash
-cp .env.example .env     # optional; every value has a dev default
-make up                  # docker compose up -d --build
+make up                  # creates .env with random secrets if missing, then docker compose up -d --build
 ```
 
 Open **http://localhost:8080**. Emails (sign-up links) land in Mailpit at **http://localhost:8025**. Interactive API docs (Swagger) are at **http://localhost:8080/api/docs**.

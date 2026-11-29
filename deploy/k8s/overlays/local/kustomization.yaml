@@ -18,18 +18,15 @@ images:
   - name: blogspot/web
     newTag: dev
 
-# DEV-ONLY credentials. Real environments must not commit secrets:
-# use External Secrets / Sealed Secrets, or AWS Secrets Manager on EKS.
+# Credentials come from secrets.env: git-ignored, generated with random values by
+# `make secrets` (see secrets.env.example). Real environments should use External
+# Secrets / Sealed Secrets, or AWS Secrets Manager on EKS.
 # The generated names get a content hash, so changing a value rolls the pods.
 secretGenerator:
   - name: blogspot-db
-    literals:
-      - MYSQL_USER=blogspot
-      - MYSQL_PASSWORD=blogspot-dev-password
-      - MYSQL_ROOT_PASSWORD=root-dev-password
+    envs: [secrets.env]
   - name: blogspot-jwt
-    literals:
-      - JWT_SECRET=dev-only-secret-change-me-dev-only-secret
+    envs: [secrets.env]
 
 patches:
   # Email links point at the kind NodePort; mail goes to the in-cluster Mailpit.

@@ -22,8 +22,8 @@ coverage/
 .env
 .env.*
 !.env.example
-# Real SMTP credentials for the kind cluster (make k8s-smtp)
-deploy/k8s/overlays/local/smtp.env
+# Secrets for the kind cluster: commit only the *.env.example templates
+deploy/k8s/overlays/local/*.env
 
 # Editors / OS
 .vscode/

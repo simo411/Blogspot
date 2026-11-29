@@ -112,7 +112,7 @@ export default function Article() {
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
             <div className="flex items-center gap-3">
-              <Avatar name={blog.author.name} avatar={blog.author.avatar} size={42} ring />
+              <Avatar name={blog.author.name} avatar={blog.author.avatar} photoUrl={blog.author.photo_url} size={42} ring />
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-semibold">{blog.author.name}</span>
                 <span className="font-mono text-xs text-muted">
@@ -141,12 +141,13 @@ export default function Article() {
         <aside aria-label={`More from ${blog.author.name}`} className="flex flex-[1_1_240px] flex-col gap-4 lg:sticky lg:top-24">
           <section className="glass rounded-[18px] p-5">
             <div className="mb-4 flex items-center gap-3">
-              <Avatar name={blog.author.name} avatar={blog.author.avatar} size={40} ring />
+              <Avatar name={blog.author.name} avatar={blog.author.avatar} photoUrl={blog.author.photo_url} size={40} ring />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{blog.author.name}</p>
                 <p className="truncate font-mono text-xs text-muted">@{blog.author.username}</p>
               </div>
             </div>
+            {blog.author.bio && <p className="mb-4 text-sm leading-6 break-words whitespace-pre-line">{blog.author.bio}</p>}
             <h2 className="mb-2 font-mono text-xs font-medium tracking-[0.06em] text-muted uppercase">More from {blog.author.name.split(' ')[0]}</h2>
             {more.length > 0 ? (
               <ul className="flex flex-col gap-1">

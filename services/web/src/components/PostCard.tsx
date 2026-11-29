@@ -9,7 +9,7 @@ export function PostCard({ blog }: { blog: Blog }) {
   return (
     <article className="glass group relative flex flex-col gap-3 rounded-[18px] p-5 transition hover:-translate-y-0.5">
       <div className="flex items-center gap-2 text-[13px]">
-        <Avatar name={blog.author.name} avatar={blog.author.avatar} size={26} />
+        <Avatar name={blog.author.name} avatar={blog.author.avatar} photoUrl={blog.author.photo_url} size={26} />
         <span className="font-semibold">{blog.author.name}</span>
         <span className="text-muted">
           · <time dateTime={date.toISOString()}>{relativeTime(date)}</time>

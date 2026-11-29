@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, type Me, setUnauthorizedHandler, tokenStore } from './api';
+import { api, type Me, type Session, setUnauthorizedHandler, tokenStore } from './api';
 
 interface AuthState {
   user: Me | null;
   /** True while a saved token is being checked on page load. */
   loading: boolean;
   login: (username: string, password: string) => Promise<Me>;
+  /** Store a session from the API (login, or the email verification link). */
+  startSession: (session: Session) => Me;
   logout: () => void;
   setUser: (user: Me) => void;
 }
@@ -24,12 +26,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
   }, [queryClient]);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const res = await api.login(username, password);
-    tokenStore.set(res.access_token);
-    setUser(res.user);
-    return res.user;
+  const startSession = useCallback((session: Session) => {
+    tokenStore.set(session.access_token);
+    setUser(session.user);
+    return session.user;
   }, []);
+
+  const login = useCallback(
+    async (username: string, password: string) => startSession(await api.login(username, password)),
+    [startSession],
+  );
 
   useEffect(() => {
     setUnauthorizedHandler(logout);
@@ -46,7 +52,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => ctrl.abort();
   }, [logout]);
 
-  const value = useMemo(() => ({ user, loading, login, logout, setUser }), [user, loading, login, logout]);
+  const value = useMemo(
+    () => ({ user, loading, login, startSession, logout, setUser }),
+    [user, loading, login, startSession, logout],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

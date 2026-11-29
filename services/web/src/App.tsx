@@ -7,6 +7,7 @@ import Landing from './pages/Landing';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
 import Register from './pages/Register';
+import VerifyEmail from './pages/VerifyEmail';
 
 // Less-visited pages load on demand to keep the first download small.
 const Article = lazy(() => import('./pages/Article'));
@@ -22,6 +23,8 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
         </Route>
+        {/* The emailed link: works whether or not someone is logged in. */}
+        <Route path="/verify-email" element={<VerifyEmail />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/home" element={<Feed />} />

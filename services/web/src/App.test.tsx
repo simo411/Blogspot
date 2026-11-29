@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App';
-import { blog, me, mockApi, renderApp } from './test/render';
+import { blog, me, mockApi, priya, renderApp } from './test/render';
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
@@ -29,7 +29,7 @@ describe('App', () => {
           id: 2,
           title: 'Older post',
           created_at: daysAgo(3),
-          author: { id: 2, name: 'Priya Nair', username: 'priya', avatar: 4 },
+          author: priya,
         }),
       ],
     });
@@ -45,7 +45,7 @@ describe('App', () => {
       '/api/users/me': me,
       '/api/blogs?limit=100': [
         blog({ id: 1, title: 'Mine' }),
-        blog({ id: 2, title: 'Theirs', author: { id: 2, name: 'Priya Nair', username: 'priya', avatar: 4 } }),
+        blog({ id: 2, title: 'Theirs', author: priya }),
       ],
     });
     const user = userEvent.setup();
@@ -69,7 +69,7 @@ describe('App', () => {
     mockApi({
       '/api/users/me': me,
       '/api/blogs?limit=100': [],
-      '/api/blogs/7': blog({ id: 7, title: 'Not yours', author: { id: 2, name: 'Priya Nair', username: 'priya', avatar: 4 } }),
+      '/api/blogs/7': blog({ id: 7, title: 'Not yours', author: priya }),
     });
     renderApp(<App />, { route: '/blogs/7', loggedIn: true });
     expect(await screen.findByRole('heading', { level: 1, name: 'Not yours' })).toBeInTheDocument();

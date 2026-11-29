@@ -41,7 +41,7 @@ export function UserMenu() {
         onClick={() => setOpen((o) => !o)}
         className="flex cursor-pointer rounded-full"
       >
-        <Avatar name={user.name} avatar={user.avatar} size={36} ring />
+        <Avatar name={user.name} avatar={user.avatar} photoUrl={user.photo_url} size={36} ring />
       </button>
       {open && (
         <div id={menuId} role="menu" className="glass absolute right-0 top-12 z-40 w-56 rounded-[14px] p-1.5">

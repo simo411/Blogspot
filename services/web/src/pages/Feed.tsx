@@ -91,7 +91,7 @@ export default function Feed() {
             )}
             {filterAuthor && (
               <button type="button" onClick={() => setParam('author', null)} className="glass-accent inline-flex cursor-pointer items-center gap-1.5 rounded-full py-1 pr-2 pl-1.5 font-medium text-accent-text">
-                <Avatar name={filterAuthor.name} avatar={filterAuthor.avatar} size={20} />
+                <Avatar name={filterAuthor.name} avatar={filterAuthor.avatar} photoUrl={filterAuthor.photo_url} size={20} />
                 {filterAuthor.name} <X aria-hidden className="size-3.5" />
                 <span className="sr-only">Show all writers</span>
               </button>
@@ -178,7 +178,7 @@ export default function Feed() {
                         active ? 'glass-accent' : 'hover:bg-soft/70',
                       )}
                     >
-                      <Avatar name={author.name} avatar={author.avatar} size={38} ring />
+                      <Avatar name={author.name} avatar={author.avatar} photoUrl={author.photo_url} size={38} ring />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-sm font-semibold">{author.name}</span>
                         <span className="truncate font-mono text-xs text-muted">@{author.username}</span>

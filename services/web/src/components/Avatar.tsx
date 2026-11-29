@@ -6,6 +6,8 @@ export const avatarSrc = (n: number) => `/avatars/${n}.webp`;
 interface AvatarProps {
   name: string;
   avatar: number | null | undefined;
+  /** Uploaded photo; shown instead of the avatar when present. */
+  photoUrl?: string | null;
   size?: number;
   /** Pink ring: used for the signed-in user and for writers. */
   ring?: boolean;
@@ -14,13 +16,14 @@ interface AvatarProps {
   decorative?: boolean;
 }
 
-export function Avatar({ name, avatar, size = 32, ring, className, decorative = true }: AvatarProps) {
+export function Avatar({ name, avatar, photoUrl, size = 32, ring, className, decorative = true }: AvatarProps) {
   const style = { width: size, height: size };
   const ringClass = ring ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : '';
-  if (avatar) {
+  const src = photoUrl || (avatar ? avatarSrc(avatar) : null);
+  if (src) {
     return (
       <img
-        src={avatarSrc(avatar)}
+        src={src}
         alt={decorative ? '' : name}
         width={size}
         height={size}

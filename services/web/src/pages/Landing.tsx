@@ -65,7 +65,7 @@ export default function Landing() {
             {latest.map((b) => (
               <Link key={b.id} to={`/blogs/${b.id}`} className="glass flex flex-col gap-3 rounded-[18px] p-5 transition hover:-translate-y-0.5">
                 <span className="flex items-center gap-2 text-[13px]">
-                  <Avatar name={b.author.name} avatar={b.author.avatar} size={24} />
+                  <Avatar name={b.author.name} avatar={b.author.avatar} photoUrl={b.author.photo_url} size={24} />
                   <span className="font-semibold">{b.author.name}</span>
                   <span className="text-muted">· {relativeTime(parseApiDate(b.created_at))}</span>
                 </span>

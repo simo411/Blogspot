@@ -34,6 +34,35 @@ class Settings(BaseSettings):
     # (e.g. `npm start` on :3000 without the dev proxy). Comma-separated.
     cors_origins: str = ""
 
+    # Where the web app lives, used to build the links we email
+    # (e.g. {app_base_url}/verify-email?token=...).
+    app_base_url: str = "http://localhost:8080"
+
+    # --- Email verification ---
+    email_verify_expire_hours: int = 24
+    # Minimum gap between two verification emails to the same account.
+    email_resend_cooldown_seconds: int = 60
+    # Look up the email's domain in DNS (MX/A records) before accepting it.
+    # Turned off in unit tests, which use example.com addresses.
+    email_check_deliverability: bool = True
+
+    # --- Outgoing mail (SMTP) ---
+    # Empty smtp_host = don't send, just log the email (handy for `uvicorn` on a laptop).
+    # Locally, compose/kind point this at Mailpit, which catches every message.
+    # For real delivery set e.g. smtp.gmail.com:587 + STARTTLS + an app password.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
+    smtp_timeout_seconds: int = 10
+    mail_from: str = "Blogspot <no-reply@blogspot.local>"
+
+    # --- Profile photos ---
+    photo_max_upload_bytes: int = 5 * 1024 * 1024
+    photo_size_px: int = 400
+
     @property
     def sqlalchemy_url(self) -> URL:
         if self.database_url:
